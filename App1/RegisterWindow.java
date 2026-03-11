@@ -1,13 +1,17 @@
 import javax.swing.*;
 import java.awt.*;
 
-// Create accounts safely 
+/**
+ * Registration Window
+ * Upgraded with: Password strength validation and routing to SetupCompleteWindow 
+ * to show the TOTP QR code and backup codes on successful registration.
+ */
 public class RegisterWindow extends JFrame {
     public RegisterWindow() {
         setTitle("Register");
         setSize(400, 300);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setLocationRelativeTo(null); // Centered dynamically 
+        setLocationRelativeTo(null); 
         setLayout(new GridBagLayout());
 
         AuthManager authManager = new AuthManager();
@@ -25,8 +29,8 @@ public class RegisterWindow extends JFrame {
         JButton backBtn = new JButton("Back");
 
         submitBtn.addActionListener(e -> {
-            String email = emailField.getText();
-            String user = userField.getText();
+            String email = emailField.getText().trim();
+            String user = userField.getText().trim();
             String pass = new String(passField.getPassword());
             
             if (email.isEmpty() || user.isEmpty() || pass.isEmpty()) {
@@ -34,12 +38,24 @@ public class RegisterWindow extends JFrame {
                 return;
             }
 
+            // NEW: Password strength validation
+            String passError = PasswordValidator.validate(pass);
+            if (passError != null) {
+                JOptionPane.showMessageDialog(this, passError, "Weak Password", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+
             if (authManager.checkUserExists(email, user)) {
                 JOptionPane.showMessageDialog(this, "Email or Username already taken", "Error", JOptionPane.ERROR_MESSAGE);
             } else {
-                if (authManager.registerUser(email, user, pass)) {
-                    JOptionPane.showMessageDialog(this, "Registration Successful", "Success", JOptionPane.INFORMATION_MESSAGE);
-                    new HomeWindow().setVisible(true);
+                // Register and get the generated TOTP secret & backup codes
+                String[] secrets = authManager.registerUser(email, user, pass);
+                if (secrets != null) {
+                    String base32Secret = secrets[0];
+                    String backupCodes = secrets[1];
+                    
+                    // Show the setup completion window with QR code instead of going straight home
+                    new SetupCompleteWindow(user, base32Secret, backupCodes).setVisible(true);
                     this.dispose();
                 } else {
                     JOptionPane.showMessageDialog(this, "A database error occurred", "Error", JOptionPane.ERROR_MESSAGE);

@@ -1,6 +1,10 @@
 import javax.swing.*;
 import java.awt.*;
 
+/**
+ * Login Window
+ * Upgraded with: accurate 15-minute lockout timer warning relying on the new AuthManager.
+ */
 public class LoginWindow extends JFrame {
     public LoginWindow() {
         setTitle("Login");
@@ -29,25 +33,31 @@ public class LoginWindow extends JFrame {
                 return;
             }
 
+            // Check lock state (which auto-unlocks internally if 15 mins passed)
             if (authManager.isAccountLocked(user)) {
+                int minsLeft = authManager.getRemainingLockMinutes(user);
                 String email = authManager.getEmailByUsername(user);
-                Logger.log(email != null ? email : user, "Brute Force Detected");
-                JOptionPane.showMessageDialog(this, "Account Locked: Brute Force Detected", "Error", JOptionPane.ERROR_MESSAGE);
+                Logger.log(email != null ? email : user, "Blocked — Still Locked");
+                
+                String msg = "Account Locked: Brute Force Detected.\nPlease try again in " + minsLeft + " minute(s).";
+                JOptionPane.showMessageDialog(this, msg, "Account Locked", JOptionPane.ERROR_MESSAGE);
                 return;
             }
 
             if (authManager.authenticate(user, pass)) {
                 authManager.resetFailedAttempts(user);
                 String email = authManager.getEmailByUsername(user);
-                // Open 2FA Window
+                // Open upgraded 2FA Window
                 new TwoFAWindow(user, email).setVisible(true);
                 this.dispose();
             } else {
                 int attempts = authManager.incrementFailedAttempts(user);
                 if (attempts >= 3) {
                     String email = authManager.getEmailByUsername(user);
-                    Logger.log(email != null ? email : user, "Brute Force Detected");
-                    JOptionPane.showMessageDialog(this, "Account Locked: Brute Force Detected", "Error", JOptionPane.ERROR_MESSAGE);
+                    Logger.log(email != null ? email : user, "Brute Force Detected (Account Locked)");
+                    JOptionPane.showMessageDialog(this, 
+                        "Account Locked for 15 minutes due to multiple failed attempts.", 
+                        "Security Action", JOptionPane.ERROR_MESSAGE);
                 } else {
                     JOptionPane.showMessageDialog(this, "Invalid credentials", "Error", JOptionPane.ERROR_MESSAGE);
                 }
